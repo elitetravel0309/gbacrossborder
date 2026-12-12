@@ -25,12 +25,24 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p src
-          curl -fsSL --retry 3 --max-time 120 "https://aka.doubaocdn.com/s/4db0O4so8G" -o pkg.zip
+          curl -fsSL --retry 3 --max-time 180 -A "Mozilla/5.0" "https://aka.doubaocdn.com/s/4db0O4so8G" -o pkg.zip
           unzip -o -q pkg.zip -d src
-          ls -l src
+          ls -l src | head -20
 
       - name: Expand single file into static pages
-        run: python3 gen_ci.py src/index.html site
+        run: |
+          python3 gen_ci.py src/index.html site
+          echo "pages=$(find site -name '*.html' | wc -l)" > BUILD.txt
+
+      - name: Commit generated site
+        run: |
+          git config user.name "cwc-bot"
+          git config user.email "cwc-bot@users.noreply.github.com"
+          git add -A site BUILD.txt
+          if git diff --cached --quiet; then echo "no changes"; else
+            git commit -m "build: static export"
+            git push
+          fi
 
       - uses: actions/configure-pages@v5
         with:
@@ -39,16 +51,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-
-      - name: Commit generated site
-        run: |
-          git config user.name "cwc-bot"
-          git config user.email "cwc-bot@users.noreply.github.com"
-          git add -A site gen_ci.py
-          if git diff --cached --quiet; then echo "no changes"; else
-            git commit -m "build: static export"
-            git push
-          fi
 
   deploy:
     needs: build
